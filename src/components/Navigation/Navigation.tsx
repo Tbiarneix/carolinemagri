@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import styles from "./Navigation.module.css";
 import Image from "next/image";
 import { Cta } from "../CTA/Cta";
@@ -16,49 +16,40 @@ export const Navigation = () => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
-  const handleTabKey = useCallback(
-    (e: KeyboardEvent) => {
-      if (!isOpen) return;
+  useEffect(() => {
+    if (!isOpen) return;
+
+    // Un seul écouteur, ajouté à l'ouverture et retiré à la fermeture :
+    // sinon des écouteurs « fantômes » continuent de piéger la tabulation menu fermé.
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+
+      if (e.key !== "Tab") return;
 
       const firstFocusable = buttonRef.current;
       const focusableElements = menuRef.current?.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
-      const lastFocusable = focusableElements?.[focusableElements.length - 1] || null;
+      const lastFocusable = focusableElements?.[focusableElements.length - 1] ?? null;
+
+      if (!firstFocusable || !lastFocusable) return;
 
       if (!e.shiftKey && document.activeElement === lastFocusable) {
         e.preventDefault();
-        firstFocusable?.focus();
-      }
-
-      if (e.shiftKey && document.activeElement === firstFocusable) {
+        firstFocusable.focus();
+      } else if (e.shiftKey && document.activeElement === firstFocusable) {
         e.preventDefault();
-        lastFocusable?.focus();
-      }
-    },
-    [isOpen]
-  );
-
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        setIsOpen(false);
-        buttonRef.current?.focus();
+        lastFocusable.focus();
       }
     };
 
-    if (isOpen) {
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Tab") handleTabKey(e);
-      });
-      document.addEventListener("keydown", handleEscape);
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleTabKey);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isOpen, handleTabKey]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
 
   useEffect(() => {
     const handleResize = () => {
